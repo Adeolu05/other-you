@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { fetchDailyCloses, fetchWalletTrades, toLegs } from "@/lib/coingecko";
+import { fetchDailyCloses, fetchWalletTrades, toLegs, TooManyTradesError } from "@/lib/coingecko";
 import { buildMultiverse } from "@/lib/engine";
 import type { Multiverse, PriceSeries } from "@/lib/types";
 
@@ -52,6 +52,9 @@ export async function GET(req: Request) {
     cache.set(wallet, { at: Date.now(), data });
     return NextResponse.json(data);
   } catch (err) {
+    if (err instanceof TooManyTradesError) {
+      return NextResponse.json({ error: err.message }, { status: 422 });
+    }
     const msg = err instanceof Error ? err.message : "unknown";
     console.error("multiverse failed:", msg);
     const dev = process.env.NODE_ENV !== "production";

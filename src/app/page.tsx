@@ -13,7 +13,12 @@ const Rejoin = dynamic(() => import("@/components/Rejoin"), { ssr: false });
 const WalletProviders = dynamic(() => import("@/components/WalletProviders"), { ssr: false });
 
 // Public wallets for demo mode. Each is checked against live data before it is listed.
-const DEMO_WALLETS: Array<{ label: string; address: string }> = [];
+// Real, anonymous wallets picked for three different stories (checked against live data on 8 Dec 2026).
+const DEMO_WALLETS: Array<{ label: string; address: string }> = [
+  { label: "The Paper Hands", address: "8nvyDXqeMmfM5jJyjoy4CYgBbsXNDHtBBf7NaSPccx7M" },
+  { label: "The Lucky Escape", address: "D3oJwm9BLXeC6SaSZuA6xiMrkTgyNX96Mg2NmJQstVwF" },
+  { label: "The Big Swing", address: "HcoB2qowJdPhtVFsqvngD6tMHMYEgMSikV3civGfevav" },
+];
 
 const FORMATS = [
   { id: "x", label: "X post", size: "1200 × 630", w: 1200, h: 630 },

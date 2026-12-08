@@ -62,9 +62,12 @@ const isoDay = (ms: number) => new Date(ms).toISOString().slice(0, 10);
  */
 export async function fetchWalletTrades(
   wallet: string,
-  opts: { maxWindows?: number; concurrency?: number; now?: number } = {},
+  opts: { maxWindows?: number; concurrency?: number; now?: number; maxPagesPerWindow?: number; maxTrades?: number } = {},
 ): Promise<TradeAttrs[]> {
   const maxWindows = opts.maxWindows ?? 13; // about one year
+  // Caps keep bot wallets (thousands of trades a day) from paging forever.
+  const maxPages = opts.maxPagesPerWindow ?? 3; // 900 trades a month
+  const maxTrades = opts.maxTrades ?? 3000;
   const concurrency = opts.concurrency ?? 4;
   const now = opts.now ?? Date.now();
 
@@ -74,16 +77,20 @@ export async function fetchWalletTrades(
     return { from: to - 29 * DAY, to };
   });
 
+  let truncated = false;
   async function fetchWindow(from: number, to: number): Promise<TradeAttrs[]> {
     const out: TradeAttrs[] = [];
     let cursor: string | null = null;
+    let pages = 0;
     do {
       const params: Record<string, string | number> = { from: isoDay(from), to: isoDay(to), per_page: 300 };
       if (cursor) params.cursor = cursor;
       const page = await cg<TradesResponse>(`/onchain/networks/${NETWORK}/wallets/${wallet}/trades`, params);
       for (const t of page.data) if (!t.attributes.is_anomalous) out.push(t.attributes);
       cursor = page.meta?.next_cursor ?? null;
-    } while (cursor);
+      pages++;
+    } while (cursor && pages < maxPages);
+    if (cursor) truncated = true; // a month we could not read in full
     return out;
   }
 
@@ -97,7 +104,19 @@ export async function fetchWalletTrades(
       }
     }),
   );
-  return results.flat();
+  const all = results.flat();
+  // Never replay a partial history: the numbers would be wrong.
+  if (truncated || all.length > maxTrades) {
+    throw new TooManyTradesError();
+  }
+  return all;
+}
+
+/** Thrown for wallets that trade like bots: too many trades to replay well. */
+export class TooManyTradesError extends Error {
+  constructor() {
+    super("This wallet trades like a bot. Other You works best on human wallets.");
+  }
 }
 
 const num = (s: string | null | undefined) => (s ? Number(s) : 0);
