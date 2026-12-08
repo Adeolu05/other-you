@@ -43,6 +43,8 @@ export interface Multiverse {
   now: { reality: number; diamond: number; oracle: number };
   biggestRegret: SellVerdict | null;
   biggestSave: SellVerdict | null;
+  /** Up to 5 sells that would be worth the most more today, for Rejoin. */
+  topRegrets: SellVerdict[];
   habits: HabitInsight[];
   verdict: string;
   tradeCount: number;

@@ -9,6 +9,8 @@ import { encodeSpark } from "@/lib/spark";
 import { CountUp, Hud, Reveal } from "@/components/Reveal";
 
 const Race = dynamic(() => import("@/components/Race"), { ssr: false });
+const Rejoin = dynamic(() => import("@/components/Rejoin"), { ssr: false });
+const WalletProviders = dynamic(() => import("@/components/WalletProviders"), { ssr: false });
 
 // Public wallets for demo mode. Each is checked against live data before it is listed.
 const DEMO_WALLETS: Array<{ label: string; address: string }> = [];
@@ -240,11 +242,26 @@ export default function Home() {
             </section>
           )}
 
+          {/* Chapter 5: rejoin */}
+          <section>
+            <Reveal>
+              <Hud>Chapter 05 · Rejoin a timeline</Hud>
+              <p className="mt-4 max-w-2xl font-serif text-3xl leading-tight">
+                Diamond You kept these. Buy the bag back and step into their timeline.
+              </p>
+            </Reveal>
+            <div className="mt-8">
+              <WalletProviders>
+                <Rejoin regrets={data.topRegrets ?? []} />
+              </WalletProviders>
+            </div>
+          </section>
+
           {/* Chapter 5: habit coach */}
           {data.habits.length > 0 && (
             <section>
               <Reveal>
-                <Hud>Chapter 05 · What your trades say about you</Hud>
+                <Hud>Chapter 06 · What your trades say about you</Hud>
               </Reveal>
               <ol className="mt-8 space-y-4">
                 {data.habits.map((h, i) => (
@@ -265,7 +282,7 @@ export default function Home() {
           {/* Chapter 6: share */}
           <section>
             <Reveal>
-              <Hud>Chapter 06 · Take your multiverse with you</Hud>
+              <Hud>Chapter 07 · Take your multiverse with you</Hud>
             </Reveal>
             <div className="mt-8 grid gap-6 lg:grid-cols-[1fr_17rem]">
               <div className="flex items-center justify-center rounded-3xl border border-[#f2efe8]/10 bg-[#080807]/60 p-4 sm:p-8">

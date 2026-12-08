@@ -64,6 +64,7 @@ export function buildMultiverse(
       now: { reality: 0, diamond: 0, oracle: 0 },
       biggestRegret: null,
       biggestSave: null,
+      topRegrets: [],
       habits: [],
       verdict: "No trades found",
       tradeCount: 0,
@@ -135,10 +136,22 @@ export function buildMultiverse(
     now: { reality: last.reality, diamond: last.diamond, oracle: last.oracle },
     biggestRegret: regret,
     biggestSave: save,
+    topRegrets: topRegrets(verdicts),
     habits: habitCoach(sorted, prices, verdicts),
     verdict: verdictFor(last),
     tradeCount: sorted.length,
   };
+}
+
+/** Best sells to undo: one per token, biggest regret first. */
+export function topRegrets(verdicts: SellVerdict[], n = 5): SellVerdict[] {
+  const byToken = new Map<string, SellVerdict>();
+  for (const v of verdicts) {
+    if (v.deltaUsd <= 0) continue;
+    const cur = byToken.get(v.token);
+    if (!cur || v.deltaUsd > cur.deltaUsd) byToken.set(v.token, v);
+  }
+  return [...byToken.values()].sort((a, b) => b.deltaUsd - a.deltaUsd).slice(0, n);
 }
 
 export function sellVerdicts(
