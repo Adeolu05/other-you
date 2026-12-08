@@ -1,0 +1,77 @@
+import { describe, expect, it } from "vitest";
+import { buildMultiverse, peakBetween, priceAt, sellVerdicts } from "./engine";
+import type { Leg, PriceSeries } from "./types";
+
+const DAY = 86_400_000;
+const T0 = Date.UTC(2026, 0, 1);
+
+// Token X: $1 on day 0, $0.50 on day 5, $4 on day 10, $2 on day 20.
+const X: PriceSeries = [
+  [T0, 1],
+  [T0 + 5 * DAY, 0.5],
+  [T0 + 10 * DAY, 4],
+  [T0 + 20 * DAY, 2],
+];
+
+const legs: Leg[] = [
+  { tx: "a", ts: T0, side: "buy", token: "X", amount: 100, usd: 100 },
+  { tx: "b", ts: T0 + 5 * DAY, side: "sell", token: "X", amount: 100, usd: 50 },
+];
+
+describe("price helpers", () => {
+  it("returns last close at or before ts", () => {
+    expect(priceAt(X, T0 + 7 * DAY)).toBe(0.5);
+    expect(priceAt(X, T0 + 30 * DAY)).toBe(2);
+  });
+  it("finds peak in range", () => {
+    expect(peakBetween(X, T0 + 5 * DAY, T0 + 30 * DAY)).toBe(4);
+    expect(peakBetween(X, T0 + 21 * DAY, T0 + 30 * DAY)).toBeNull();
+  });
+});
+
+describe("buildMultiverse", () => {
+  const now = T0 + 25 * DAY;
+  const m = buildMultiverse("w", legs, { X }, now);
+
+  it("Reality is the real loss", () => {
+    expect(m.now.reality).toBeCloseTo(-50);
+  });
+  it("Diamond still holds 100 X at $2", () => {
+    expect(m.now.diamond).toBeCloseTo(100 * 2 - 100);
+  });
+  it("Oracle sold at the $4 peak", () => {
+    expect(m.now.oracle).toBeCloseTo(100 * 4 - 100);
+  });
+  it("ordering Reality <= Diamond <= Oracle here", () => {
+    expect(m.now.reality).toBeLessThanOrEqual(m.now.diamond);
+    expect(m.now.diamond).toBeLessThanOrEqual(m.now.oracle);
+  });
+  it("flags the sell as the biggest regret", () => {
+    expect(m.biggestRegret?.tx).toBe("b");
+    expect(m.biggestRegret?.deltaUsd).toBeCloseTo(150);
+    expect(m.biggestSave).toBeNull();
+  });
+  it("one point per day", () => {
+    expect(m.series.length).toBe(26);
+  });
+});
+
+describe("sellVerdicts", () => {
+  it("negative delta when selling saved money", () => {
+    const down: PriceSeries = [[T0, 1], [T0 + 10 * DAY, 0.1]];
+    const v = sellVerdicts(
+      [{ tx: "s", ts: T0, side: "sell", token: "Y", amount: 10, usd: 10 }],
+      { Y: down },
+      T0 + 20 * DAY,
+    );
+    expect(v[0].deltaUsd).toBeCloseTo(-9);
+  });
+});
+
+describe("empty wallet", () => {
+  it("handles no trades", () => {
+    const m = buildMultiverse("w", [], {}, T0);
+    expect(m.tradeCount).toBe(0);
+    expect(m.series).toEqual([]);
+  });
+});

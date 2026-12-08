@@ -1,0 +1,148 @@
+import "server-only";
+import type { Leg, PriceSeries } from "./types";
+
+// Docs: https://docs.coingecko.com/reference/wallet-trades
+//       https://docs.coingecko.com/reference/token-ohlcv-token-address
+const BASE = "https://pro-api.coingecko.com/api/v3";
+const NETWORK = "solana";
+const DAY = 86_400_000;
+
+/** SOL and stablecoins count as cash: a swap into them is a sell. */
+export const CASH_MINTS = new Set([
+  "So11111111111111111111111111111111111111112", // wSOL
+  "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", // USDC
+  "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB", // USDT
+]);
+
+function apiKey(): string {
+  const key = process.env.COINGECKO_API_KEY;
+  if (!key) throw new Error("COINGECKO_API_KEY is not set");
+  return key;
+}
+
+async function cg<T>(path: string, params: Record<string, string | number> = {}): Promise<T> {
+  const url = new URL(BASE + path);
+  for (const [k, v] of Object.entries(params)) url.searchParams.set(k, String(v));
+  const res = await fetch(url, {
+    headers: { "x-cg-pro-api-key": apiKey(), accept: "application/json" },
+    next: { revalidate: 3600 },
+  });
+  if (!res.ok) {
+    // Never echo the URL: it can carry params we do not want in logs.
+    throw new Error(`CoinGecko ${res.status} on ${path.split("?")[0]}`);
+  }
+  return res.json() as Promise<T>;
+}
+
+interface TradeAttrs {
+  tx_hash: string;
+  block_timestamp: string;
+  from_token_address: string;
+  to_token_address: string;
+  from_token_amount: string;
+  to_token_amount: string;
+  price_from_in_usd: string | null;
+  price_to_in_usd: string | null;
+  volume_in_usd: string | null;
+  is_anomalous?: boolean;
+}
+
+interface TradesResponse {
+  data: Array<{ attributes: TradeAttrs }>;
+  meta?: { next_cursor: string | null };
+}
+
+const isoDay = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+
+/**
+ * All trades for a wallet, paging backwards in 30-day windows
+ * (the API caps each window at 30 days) and through cursors.
+ * Scans the full range by default: quiet months are common, so an empty
+ * window does not mean the wallet has no older history.
+ */
+export async function fetchWalletTrades(
+  wallet: string,
+  opts: { maxWindows?: number; maxEmptyWindows?: number; now?: number } = {},
+): Promise<TradeAttrs[]> {
+  const maxWindows = opts.maxWindows ?? 13; // about one year
+  const maxEmpty = opts.maxEmptyWindows ?? maxWindows;
+  let to = opts.now ?? Date.now();
+  let empty = 0;
+  const all: TradeAttrs[] = [];
+
+  for (let w = 0; w < maxWindows && empty < maxEmpty; w++) {
+    const from = to - 29 * DAY;
+    let cursor: string | null = null;
+    let got = 0;
+    do {
+      const params: Record<string, string | number> = {
+        from: isoDay(from),
+        to: isoDay(to),
+        per_page: 300,
+      };
+      if (cursor) params.cursor = cursor;
+      const page = await cg<TradesResponse>(
+        `/onchain/networks/${NETWORK}/wallets/${wallet}/trades`,
+        params,
+      );
+      for (const t of page.data) {
+        if (!t.attributes.is_anomalous) all.push(t.attributes);
+      }
+      got += page.data.length;
+      cursor = page.meta?.next_cursor ?? null;
+    } while (cursor);
+    empty = got === 0 ? empty + 1 : 0;
+    to = from - DAY;
+  }
+  return all;
+}
+
+const num = (s: string | null | undefined) => (s ? Number(s) : 0);
+
+/** Turn raw swaps into buy/sell legs of non-cash tokens. */
+export function toLegs(trades: TradeAttrs[]): Leg[] {
+  const legs: Leg[] = [];
+  const seen = new Set<string>();
+  for (const t of trades) {
+    const key = `${t.tx_hash}:${t.from_token_address}:${t.to_token_address}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const ts = Date.parse(t.block_timestamp);
+    const fromCash = CASH_MINTS.has(t.from_token_address);
+    const toCash = CASH_MINTS.has(t.to_token_address);
+    const fromAmt = num(t.from_token_amount);
+    const toAmt = num(t.to_token_amount);
+    const usd =
+      num(t.volume_in_usd) || num(t.price_from_in_usd) * fromAmt || num(t.price_to_in_usd) * toAmt;
+    if (!Number.isFinite(ts) || usd <= 0) continue;
+    if (!fromCash) legs.push({ tx: t.tx_hash, ts, side: "sell", token: t.from_token_address, amount: fromAmt, usd });
+    if (!toCash) legs.push({ tx: t.tx_hash, ts, side: "buy", token: t.to_token_address, amount: toAmt, usd });
+  }
+  return legs;
+}
+
+interface OhlcvResponse {
+  data: { attributes: { ohlcv_list: Array<[number, number, number, number, number, number]> } };
+}
+
+/** Daily closes, ascending, from `since` to now (pages back 6 months a call). */
+export async function fetchDailyCloses(token: string, since: number): Promise<PriceSeries> {
+  const out = new Map<number, number>();
+  let before = Math.floor(Date.now() / 1000);
+  for (let i = 0; i < 6; i++) {
+    const res = await cg<OhlcvResponse>(
+      `/onchain/networks/${NETWORK}/tokens/${token}/ohlcv/day`,
+      { before_timestamp: before, limit: 1000, currency: "usd" },
+    );
+    const list = res.data?.attributes?.ohlcv_list ?? [];
+    if (list.length === 0) break;
+    let oldest = before;
+    for (const [tsSec, , , , close] of list) {
+      out.set(tsSec * 1000, close);
+      oldest = Math.min(oldest, tsSec);
+    }
+    if (oldest * 1000 <= since || oldest >= before) break;
+    before = oldest;
+  }
+  return [...out.entries()].sort((a, b) => a[0] - b[0]);
+}
