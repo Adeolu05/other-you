@@ -1,24 +1,55 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import type { Multiverse } from "@/lib/types";
 import { fmtUsd, shortAddr } from "@/lib/format";
-import { COLORS } from "@/components/Race";
+import { personaLine, UNIVERSES } from "@/lib/personas";
+import { encodeSpark } from "@/lib/spark";
+import { CountUp, Hud, Reveal } from "@/components/Reveal";
 
 const Race = dynamic(() => import("@/components/Race"), { ssr: false });
 
-// Public wallets for demo mode. Filled in after they are checked against live data.
+// Public wallets for demo mode. Each is checked against live data before it is listed.
 const DEMO_WALLETS: Array<{ label: string; address: string }> = [];
+
+const FORMATS = [
+  { id: "x", label: "X post", size: "1200 × 630", w: 1200, h: 630 },
+  { id: "ig", label: "Instagram", size: "1080 × 1350", w: 1080, h: 1350 },
+  { id: "story", label: "Status / Story", size: "1080 × 1920", w: 1080, h: 1920 },
+] as const;
+type FormatId = (typeof FORMATS)[number]["id"];
+
+const LOADING_LINES = [
+  "Reading your trades",
+  "Pulling price history from CoinGecko",
+  "Splitting the timeline",
+  "Waking up Diamond You",
+  "Asking Oracle You for the tops",
+];
 
 export default function Home() {
   const [wallet, setWallet] = useState("");
   const [data, setData] = useState<Multiverse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [step, setStep] = useState(0);
+  const [format, setFormat] = useState<FormatId>("x");
+  const results = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!loading) return;
+    const id = setInterval(() => setStep((s) => (s + 1) % LOADING_LINES.length), 1800);
+    return () => clearInterval(id);
+  }, [loading]);
+
+  useEffect(() => {
+    if (data) results.current?.scrollIntoView({ behavior: "smooth" });
+  }, [data]);
 
   async function load(address: string) {
     setLoading(true);
+    setStep(0);
     setError(null);
     setData(null);
     try {
@@ -33,133 +64,270 @@ export default function Home() {
     }
   }
 
+  const cardUrl = (f: FormatId) =>
+    data
+      ? `/api/card?${new URLSearchParams({
+          f,
+          r: data.now.reality.toFixed(2),
+          d: data.now.diamond.toFixed(2),
+          o: data.now.oracle.toFixed(2),
+          v: data.verdict,
+          w: shortAddr(data.wallet),
+          n: String(data.tradeCount),
+          s: encodeSpark(data.series),
+        })}`
+      : "";
+  const fmt = FORMATS.find((f) => f.id === format)!;
+
   return (
-    <main className="mx-auto max-w-5xl px-5 py-12 text-zinc-100">
-      <header className="mb-10 text-center">
-        <p className="text-sm uppercase tracking-[0.3em] text-zinc-500">Other You</p>
-        <h1 className="mt-3 text-4xl font-bold sm:text-5xl">Meet the you that never sold.</h1>
-        <p className="mx-auto mt-4 max-w-xl text-zinc-400">
-          Paste a Solana wallet. Three versions of you race through your real trade history:
-          the one you are, the one who held everything, and the one who sold every top.
+    <main className="relative text-[#f2efe8]">
+      <div className="pointer-events-none fixed inset-0 bg-[linear-gradient(rgba(242,239,232,0.035)_1px,transparent_1px),linear-gradient(90deg,rgba(242,239,232,0.035)_1px,transparent_1px)] bg-[size:48px_48px]" />
+
+      {/* Chapter 0: the door */}
+      <section className="relative mx-auto flex min-h-[92vh] max-w-5xl flex-col justify-center px-5 py-16">
+        <div className="flex items-center justify-between">
+          <Hud>Other You · Multiverse console</Hud>
+          <Hud>Solana · data by CoinGecko</Hud>
+        </div>
+        <h1 className="mt-16 text-5xl font-bold leading-[0.95] tracking-tight sm:text-7xl">
+          Somewhere, a version of you
+          <br />
+          <em className="font-serif font-normal text-[#4cc9f0]">never sold.</em>
+        </h1>
+        <p className="mt-6 max-w-xl text-lg text-[#b3afa5]">
+          Paste a Solana wallet. Your real trades split into three timelines: the you that happened, the you that held
+          everything, and the you that sold every top.
         </p>
-      </header>
 
-      <form
-        className="mx-auto flex max-w-2xl flex-col gap-3 sm:flex-row"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (wallet.trim()) load(wallet);
-        }}
-      >
-        <input
-          value={wallet}
-          onChange={(e) => setWallet(e.target.value)}
-          placeholder="Solana wallet address"
-          spellCheck={false}
-          className="flex-1 rounded-2xl border border-white/10 bg-white/5 px-4 py-3 font-mono text-sm outline-none backdrop-blur focus:border-sky-400"
-        />
-        <button
-          disabled={loading}
-          className="rounded-2xl bg-sky-500 px-6 py-3 font-semibold text-zinc-950 transition hover:bg-sky-400 disabled:opacity-50"
+        <form
+          className="mt-10 flex max-w-2xl flex-col gap-3 sm:flex-row"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (wallet.trim() && !loading) load(wallet);
+          }}
         >
-          {loading ? "Splitting timelines..." : "Open the multiverse"}
-        </button>
-      </form>
+          <label htmlFor="wallet" className="sr-only">Solana wallet address</label>
+          <input
+            id="wallet"
+            value={wallet}
+            onChange={(e) => setWallet(e.target.value)}
+            placeholder="Solana wallet address"
+            spellCheck={false}
+            autoComplete="off"
+            className="flex-1 rounded-2xl border border-[#f2efe8]/10 bg-[#f2efe8]/[0.04] px-4 py-3.5 font-mono text-sm outline-none backdrop-blur transition focus:border-[#4cc9f0] focus:bg-[#f2efe8]/[0.07]"
+          />
+          <button
+            disabled={loading}
+            className="rounded-2xl bg-[#f2efe8] px-6 py-3.5 font-semibold text-[#0d0d0c] transition hover:bg-[#4cc9f0] disabled:opacity-50"
+          >
+            {loading ? "Splitting..." : "Open the multiverse"}
+          </button>
+        </form>
 
-      {DEMO_WALLETS.length > 0 && (
-        <div className="mt-4 flex flex-wrap justify-center gap-2 text-sm">
-          <span className="text-zinc-500">No wallet? Try:</span>
-          {DEMO_WALLETS.map((d) => (
-            <button
-              key={d.address}
-              onClick={() => {
-                setWallet(d.address);
-                load(d.address);
-              }}
-              className="rounded-full border border-white/10 px-3 py-1 text-zinc-300 hover:border-sky-400"
-            >
-              {d.label}
-            </button>
-          ))}
+        {DEMO_WALLETS.length > 0 && (
+          <div className="mt-4 flex flex-wrap items-center gap-2 text-sm">
+            <Hud>No wallet? Try</Hud>
+            {DEMO_WALLETS.map((d) => (
+              <button
+                key={d.address}
+                onClick={() => {
+                  setWallet(d.address);
+                  load(d.address);
+                }}
+                className="rounded-full border border-[#f2efe8]/10 px-3 py-1 text-[#d6d2c8] transition hover:border-[#4cc9f0]"
+              >
+                {d.label}
+              </button>
+            ))}
+          </div>
+        )}
+
+        <div className="mt-8 h-6" aria-live="polite">
+          {loading && (
+            <p className="font-mono text-sm text-[#4cc9f0]">
+              <span className="mr-2 inline-block h-2 w-2 animate-pulse rounded-full bg-[#4cc9f0]" />
+              {LOADING_LINES[step]}...
+            </p>
+          )}
+          {error && <p className="text-[#ff5a5f]">{error}</p>}
+        </div>
+      </section>
+
+      {data && (
+        <div ref={results} className="relative mx-auto max-w-5xl space-y-32 px-5 pb-32">
+          {/* Chapter 1: verdict */}
+          <section className="pt-8 text-center">
+            <Reveal>
+              <Hud>
+                Chapter 01 · {shortAddr(data.wallet)} · {data.tradeCount} trade legs · {data.series.length} days
+              </Hud>
+              <h2 className="mt-6 font-serif text-6xl tracking-tight sm:text-8xl">{data.verdict}</h2>
+            </Reveal>
+          </section>
+
+          {/* Chapter 2: the three of you */}
+          <section>
+            <Reveal>
+              <Hud>Chapter 02 · Meet the three of you</Hud>
+            </Reveal>
+            <div className="mt-8 grid gap-4 md:grid-cols-3">
+              {UNIVERSES.map((u, i) => (
+                <Reveal key={u.key} delay={i * 150}>
+                  <article className="h-full rounded-3xl border border-[#f2efe8]/10 bg-[#f2efe8]/[0.03] p-6 backdrop-blur">
+                    <div className="flex items-center gap-2">
+                      <span className="h-2.5 w-2.5 rounded-full" style={{ background: u.color }} />
+                      <p className="font-medium" style={{ color: u.color }}>{u.name}</p>
+                    </div>
+                    <p className="mt-1 font-mono text-[11px] uppercase tracking-widest text-[#8a877f]">{u.tag}</p>
+                    <p className="mt-6 text-4xl font-bold tabular-nums">
+                      <CountUp value={data.now[u.key]} format={fmtUsd} />
+                    </p>
+                    <p className="mt-1 text-xs text-[#8a877f]">net profit today</p>
+                    <p className="mt-6 border-t border-[#f2efe8]/10 pt-4 font-serif text-lg italic leading-snug text-[#d6d2c8]">
+                      &ldquo;{personaLine(u.key, data)}&rdquo;
+                    </p>
+                  </article>
+                </Reveal>
+              ))}
+            </div>
+          </section>
+
+          {/* Chapter 3: the race */}
+          <section>
+            <Reveal>
+              <Hud>Chapter 03 · The race</Hud>
+              <p className="mt-4 max-w-xl text-[#b3afa5]">Every day of your trading life, replayed three ways.</p>
+            </Reveal>
+            <div className="mt-8 rounded-3xl border border-[#f2efe8]/10 bg-[#080807]/60 p-4 sm:p-6">
+              <Race series={data.series} />
+            </div>
+          </section>
+
+          {/* Chapter 4: the fork */}
+          {(data.biggestRegret || data.biggestSave) && (
+            <section>
+              <Reveal>
+                <Hud>Chapter 04 · The forks in the road</Hud>
+              </Reveal>
+              <div className="mt-8 grid gap-4 md:grid-cols-2">
+                {data.biggestRegret && (
+                  <Reveal>
+                    <div className="rounded-3xl border border-[#ff5a5f]/30 bg-[#ff5a5f]/[0.06] p-6">
+                      <Hud>Biggest regret · {new Date(data.biggestRegret.ts).toDateString()}</Hud>
+                      <p className="mt-4 text-2xl font-semibold">
+                        You sold for {fmtUsd(data.biggestRegret.soldForUsd)}.
+                        <br />
+                        Today it&apos;s worth <span className="text-[#ff8a8d]">{fmtUsd(data.biggestRegret.worthNowUsd)}</span>.
+                      </p>
+                      <p className="mt-3 font-mono text-xs text-[#8a877f]">{shortAddr(data.biggestRegret.token)}</p>
+                    </div>
+                  </Reveal>
+                )}
+                {data.biggestSave && (
+                  <Reveal delay={150}>
+                    <div className="rounded-3xl border border-[#7bd88f]/30 bg-[#7bd88f]/[0.06] p-6">
+                      <Hud>Best escape · {new Date(data.biggestSave.ts).toDateString()}</Hud>
+                      <p className="mt-4 text-2xl font-semibold">
+                        You sold for {fmtUsd(data.biggestSave.soldForUsd)}.
+                        <br />
+                        Today it&apos;s worth only <span className="text-[#7bd88f]">{fmtUsd(data.biggestSave.worthNowUsd)}</span>.
+                      </p>
+                      <p className="mt-3 font-mono text-xs text-[#8a877f]">{shortAddr(data.biggestSave.token)}</p>
+                    </div>
+                  </Reveal>
+                )}
+              </div>
+            </section>
+          )}
+
+          {/* Chapter 5: habit coach */}
+          {data.habits.length > 0 && (
+            <section>
+              <Reveal>
+                <Hud>Chapter 05 · What your trades say about you</Hud>
+              </Reveal>
+              <ol className="mt-8 space-y-4">
+                {data.habits.map((h, i) => (
+                  <Reveal key={h.id} delay={i * 120}>
+                    <li className="flex gap-5 rounded-3xl border border-[#f2efe8]/10 bg-[#f2efe8]/[0.03] p-6">
+                      <span className="font-mono text-sm text-[#8a877f]">0{i + 1}</span>
+                      <div>
+                        <p className="text-lg font-semibold">{h.title}</p>
+                        <p className="mt-1 text-[#b3afa5]">{h.detail}</p>
+                      </div>
+                    </li>
+                  </Reveal>
+                ))}
+              </ol>
+            </section>
+          )}
+
+          {/* Chapter 6: share */}
+          <section>
+            <Reveal>
+              <Hud>Chapter 06 · Take your multiverse with you</Hud>
+            </Reveal>
+            <div className="mt-8 grid gap-6 lg:grid-cols-[1fr_17rem]">
+              <div className="flex items-center justify-center rounded-3xl border border-[#f2efe8]/10 bg-[#080807]/60 p-4 sm:p-8">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  key={format}
+                  src={cardUrl(format)}
+                  alt={`Other You ${fmt.label} card: ${data.verdict}`}
+                  width={fmt.w}
+                  height={fmt.h}
+                  className={`rounded-xl ${format === "x" ? "w-full" : "max-h-[70vh] w-auto"}`}
+                />
+              </div>
+              <div className="flex flex-col gap-3">
+                <Hud>Format</Hud>
+                <div className="flex flex-col gap-2" role="radiogroup" aria-label="Card format">
+                  {FORMATS.map((f) => (
+                    <button
+                      key={f.id}
+                      role="radio"
+                      aria-checked={format === f.id}
+                      onClick={() => setFormat(f.id)}
+                      className={`flex items-center justify-between rounded-2xl border px-4 py-3 text-left transition ${
+                        format === f.id
+                          ? "border-[#4cc9f0] bg-[#4cc9f0]/10 text-[#f2efe8]"
+                          : "border-[#f2efe8]/10 text-[#b3afa5] hover:border-[#f2efe8]/30"
+                      }`}
+                    >
+                      <span className="font-medium">{f.label}</span>
+                      <span className="font-mono text-[10px] text-[#8a877f]">{f.size}</span>
+                    </button>
+                  ))}
+                </div>
+                <a
+                  href={cardUrl(format)}
+                  download={`other-you-${format}.png`}
+                  className="mt-3 rounded-2xl bg-[#f2efe8] px-6 py-3 text-center font-semibold text-[#0d0d0c] transition hover:bg-[#4cc9f0]"
+                >
+                  Download card
+                </a>
+                <a
+                  href={`https://x.com/intent/post?${new URLSearchParams({
+                    text: `Verdict: ${data.verdict}.\nDiamond Me: ${fmtUsd(data.now.diamond)}\nOracle Me: ${fmtUsd(data.now.oracle)}\nReal Me: ${fmtUsd(data.now.reality)}\n\nMeet yours:`,
+                  })}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="rounded-2xl border border-[#f2efe8]/15 px-6 py-3 text-center font-semibold transition hover:border-[#4cc9f0]"
+                >
+                  Post on X
+                </a>
+              </div>
+            </div>
+          </section>
         </div>
       )}
 
-      {error && <p className="mt-6 text-center text-rose-400">{error}</p>}
-
-      {data && (
-        <section className="mt-12 space-y-8">
-          <div className="text-center">
-            <p className="text-sm text-zinc-500">
-              {shortAddr(data.wallet)} · {data.tradeCount} trade legs
-            </p>
-            <h2 className="mt-2 text-3xl font-bold">{data.verdict}</h2>
-          </div>
-
-          <div className="grid gap-4 sm:grid-cols-3">
-            {(
-              [
-                ["reality", "Reality You", "What actually happened"],
-                ["diamond", "Diamond You", "Never sold a thing"],
-                ["oracle", "Oracle You", "Sold every top"],
-              ] as const
-            ).map(([k, name, sub]) => (
-              <div key={k} className="rounded-3xl border border-white/10 bg-white/5 p-5 backdrop-blur">
-                <p className="text-sm font-medium" style={{ color: COLORS[k] }}>{name}</p>
-                <p className="mt-2 text-3xl font-bold">{fmtUsd(data.now[k])}</p>
-                <p className="mt-1 text-xs text-zinc-500">{sub} · net profit</p>
-              </div>
-            ))}
-          </div>
-
-          <div className="rounded-3xl border border-white/10 bg-white/5 p-4 backdrop-blur">
-            <Race series={data.series} />
-          </div>
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            {data.biggestRegret && (
-              <div className="rounded-3xl border border-rose-500/30 bg-rose-500/5 p-5">
-                <p className="text-sm text-rose-300">Biggest regret</p>
-                <p className="mt-2 text-lg">
-                  Sold for {fmtUsd(data.biggestRegret.soldForUsd)}. Worth{" "}
-                  <b>{fmtUsd(data.biggestRegret.worthNowUsd)}</b> today.
-                </p>
-                <p className="mt-1 font-mono text-xs text-zinc-500">{shortAddr(data.biggestRegret.token)}</p>
-              </div>
-            )}
-            {data.biggestSave && (
-              <div className="rounded-3xl border border-emerald-500/30 bg-emerald-500/5 p-5">
-                <p className="text-sm text-emerald-300">Best escape</p>
-                <p className="mt-2 text-lg">
-                  Sold for {fmtUsd(data.biggestSave.soldForUsd)}. Worth only{" "}
-                  <b>{fmtUsd(data.biggestSave.worthNowUsd)}</b> today.
-                </p>
-                <p className="mt-1 font-mono text-xs text-zinc-500">{shortAddr(data.biggestSave.token)}</p>
-              </div>
-            )}
-          </div>
-
-          {data.habits.length > 0 && (
-            <div className="rounded-3xl border border-white/10 bg-white/5 p-6">
-              <h3 className="text-xl font-semibold">Habit Coach</h3>
-              <ul className="mt-4 space-y-4">
-                {data.habits.map((h) => (
-                  <li key={h.id}>
-                    <p className="font-medium">{h.title}</p>
-                    <p className="text-sm text-zinc-400">{h.detail}</p>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-        </section>
-      )}
-
-      <footer className="mt-16 text-center text-xs text-zinc-500">
+      <footer className="relative pb-10 text-center font-mono text-[11px] uppercase tracking-[0.2em] text-[#6f6c65]">
         Price and trade data by{" "}
-        <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener noreferrer" className="underline">
+        <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener noreferrer" className="text-[#b3afa5] underline">
           CoinGecko
-        </a>
-        . Not financial advice.
+        </a>{" "}
+        · Not financial advice
       </footer>
     </main>
   );
