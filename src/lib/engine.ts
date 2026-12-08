@@ -46,7 +46,8 @@ function startOfDay(ts: number): number {
  * All three share the same cash outlay (every buy happened in every
  * universe). They differ only in what each sell became:
  * - Reality: the sell happened at its real price.
- * - Diamond: the sell never happened, the tokens are still held.
+ * - Diamond: every sell undone, so the sold tokens are still held. This also
+ *   covers tokens that arrived by transfer and were sold (no recorded buy).
  * - Oracle: the sell happened at the highest close between the sell and t.
  */
 export function buildMultiverse(
@@ -81,18 +82,17 @@ export function buildMultiverse(
   for (let day = firstDay; day <= lastDay; day += DAY) {
     const t = Math.min(day + DAY - 1, now);
     const held: Record<string, number> = {};
-    const bought: Record<string, number> = {};
     const lastPx: Record<string, number> = {};
     let cash = 0; // net USD: sells in, buys out
     let spent = 0;
     let oracleSells = 0;
+    let undoneSells = 0; // value at t of every sold token, minus what the sells paid
 
     for (const l of sorted) {
       if (l.ts > t) break;
       lastPx[l.token] = tradePrice(l);
       if (l.side === "buy") {
         held[l.token] = (held[l.token] ?? 0) + l.amount;
-        bought[l.token] = (bought[l.token] ?? 0) + l.amount;
         cash -= l.usd;
         spent += l.usd;
       } else {
@@ -100,21 +100,20 @@ export function buildMultiverse(
         cash += l.usd;
         const peak = peakBetween(prices[l.token], l.ts, t);
         oracleSells += Math.max(l.usd, peak !== null ? peak * l.amount : l.usd);
+        undoneSells += px(l.token, t, tradePrice(l)) * l.amount - l.usd;
       }
     }
 
     let heldValue = 0;
-    let boughtValue = 0;
-    for (const token of Object.keys(bought)) {
-      const p = px(token, t, lastPx[token] ?? 0);
-      heldValue += Math.max(0, held[token] ?? 0) * p;
-      boughtValue += bought[token] * p;
+    for (const token of Object.keys(held)) {
+      heldValue += Math.max(0, held[token]) * px(token, t, lastPx[token] ?? 0);
     }
+    const reality = heldValue + cash;
 
     series.push({
       ts: day,
-      reality: heldValue + cash,
-      diamond: boughtValue - spent,
+      reality,
+      diamond: reality + undoneSells,
       oracle: heldValue - spent + oracleSells,
     });
   }

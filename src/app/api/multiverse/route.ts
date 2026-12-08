@@ -52,7 +52,12 @@ export async function GET(req: Request) {
     cache.set(wallet, { at: Date.now(), data });
     return NextResponse.json(data);
   } catch (err) {
-    console.error("multiverse failed:", err instanceof Error ? err.message : "unknown");
-    return NextResponse.json({ error: "Could not load this wallet right now. Try again shortly." }, { status: 502 });
+    const msg = err instanceof Error ? err.message : "unknown";
+    console.error("multiverse failed:", msg);
+    const dev = process.env.NODE_ENV !== "production";
+    return NextResponse.json(
+      { error: "Could not load this wallet right now. Try again shortly.", ...(dev ? { detail: msg } : {}) },
+      { status: 502 },
+    );
   }
 }

@@ -29,7 +29,8 @@ async function cg<T>(path: string, params: Record<string, string | number> = {})
   });
   if (!res.ok) {
     // Never echo the URL: it can carry params we do not want in logs.
-    throw new Error(`CoinGecko ${res.status} on ${path.split("?")[0]}`);
+    const body = (await res.text().catch(() => "")).slice(0, 200);
+    throw new Error(`CoinGecko ${res.status} on ${path.split("?")[0]}: ${body}`);
   }
   return res.json() as Promise<T>;
 }
@@ -55,46 +56,48 @@ interface TradesResponse {
 const isoDay = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 
 /**
- * All trades for a wallet, paging backwards in 30-day windows
- * (the API caps each window at 30 days) and through cursors.
- * Scans the full range by default: quiet months are common, so an empty
- * window does not mean the wallet has no older history.
+ * All trades for a wallet over about a year, in 30-day windows (the API
+ * caps each window at 30 days), following cursors within each window.
+ * Every window is scanned: quiet months do not mean there is no history.
  */
 export async function fetchWalletTrades(
   wallet: string,
-  opts: { maxWindows?: number; maxEmptyWindows?: number; now?: number } = {},
+  opts: { maxWindows?: number; concurrency?: number; now?: number } = {},
 ): Promise<TradeAttrs[]> {
   const maxWindows = opts.maxWindows ?? 13; // about one year
-  const maxEmpty = opts.maxEmptyWindows ?? maxWindows;
-  let to = opts.now ?? Date.now();
-  let empty = 0;
-  const all: TradeAttrs[] = [];
+  const concurrency = opts.concurrency ?? 4;
+  const now = opts.now ?? Date.now();
 
-  for (let w = 0; w < maxWindows && empty < maxEmpty; w++) {
-    const from = to - 29 * DAY;
+  // Windows are independent, so fetch them in parallel (bounded).
+  const windows = Array.from({ length: maxWindows }, (_, w) => {
+    const to = now - w * 30 * DAY;
+    return { from: to - 29 * DAY, to };
+  });
+
+  async function fetchWindow(from: number, to: number): Promise<TradeAttrs[]> {
+    const out: TradeAttrs[] = [];
     let cursor: string | null = null;
-    let got = 0;
     do {
-      const params: Record<string, string | number> = {
-        from: isoDay(from),
-        to: isoDay(to),
-        per_page: 300,
-      };
+      const params: Record<string, string | number> = { from: isoDay(from), to: isoDay(to), per_page: 300 };
       if (cursor) params.cursor = cursor;
-      const page = await cg<TradesResponse>(
-        `/onchain/networks/${NETWORK}/wallets/${wallet}/trades`,
-        params,
-      );
-      for (const t of page.data) {
-        if (!t.attributes.is_anomalous) all.push(t.attributes);
-      }
-      got += page.data.length;
+      const page = await cg<TradesResponse>(`/onchain/networks/${NETWORK}/wallets/${wallet}/trades`, params);
+      for (const t of page.data) if (!t.attributes.is_anomalous) out.push(t.attributes);
       cursor = page.meta?.next_cursor ?? null;
     } while (cursor);
-    empty = got === 0 ? empty + 1 : 0;
-    to = from - DAY;
+    return out;
   }
-  return all;
+
+  const results: TradeAttrs[][] = new Array(windows.length);
+  let next = 0;
+  await Promise.all(
+    Array.from({ length: Math.min(concurrency, windows.length) }, async () => {
+      while (next < windows.length) {
+        const i = next++;
+        results[i] = await fetchWindow(windows[i].from, windows[i].to);
+      }
+    }),
+  );
+  return results.flat();
 }
 
 const num = (s: string | null | undefined) => (s ? Number(s) : 0);
