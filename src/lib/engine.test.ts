@@ -75,3 +75,20 @@ describe("empty wallet", () => {
     expect(m.series).toEqual([]);
   });
 });
+
+describe("tokens received by transfer, then sold", () => {
+  // Z arrived by transfer (no buy), sold for $10, now worth $1 each x 50 = $50.
+  const Z: PriceSeries = [[T0, 0.2], [T0 + 10 * DAY, 1]];
+  const now = T0 + 12 * DAY;
+  const m = buildMultiverse("w", [{ tx: "z", ts: T0, side: "sell", token: "Z", amount: 50, usd: 10 }], { Z }, now);
+
+  it("Diamond counts the undone sell", () => {
+    expect(m.now.reality).toBeCloseTo(10);
+    expect(m.now.diamond).toBeCloseTo(50);
+  });
+  it("Diamond minus Reality equals the net sell verdicts", () => {
+    const net = sellVerdicts([{ tx: "z", ts: T0, side: "sell", token: "Z", amount: 50, usd: 10 }], { Z }, now)
+      .reduce((s, v) => s + v.deltaUsd, 0);
+    expect(m.now.diamond - m.now.reality).toBeCloseTo(net);
+  });
+});
