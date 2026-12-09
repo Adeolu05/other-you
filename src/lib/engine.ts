@@ -231,7 +231,7 @@ export function habitCoach(
     const h = avg(holds) * 100;
     out.push({
       id: "patience",
-      title: h > f ? "Your patience pays" : "Your quick flips beat your long holds",
+      title: Math.abs(h - f) < 1 ? "Holding and flipping paid the same" : h > f ? "Your patience pays" : "Your quick flips beat your long holds",
       detail: `Holds over 30 days returned ${h.toFixed(0)}% on average; flips under 7 days returned ${f.toFixed(0)}%.`,
     });
   }

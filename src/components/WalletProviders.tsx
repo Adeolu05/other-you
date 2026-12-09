@@ -3,7 +3,8 @@
 import type { ReactNode } from "react";
 import { WalletProvider } from "@solana/wallet-adapter-react";
 import { WalletModalProvider } from "@solana/wallet-adapter-react-ui";
-import "@solana/wallet-adapter-react-ui/styles.css";
+// Local copy of the adapter styles without its Google Fonts import (no third-party request).
+import "./wallet-adapter.css";
 
 // Phantom, Solflare, Backpack and others register via Wallet Standard,
 // so no wallet list is needed. Jupiter lands the swap, so no RPC is needed either.
