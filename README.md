@@ -1,36 +1,87 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Other You
 
-## Getting Started
+**Somewhere, a version of you never sold. We found them.**
 
-First, run the development server:
+Paste a Solana wallet. Your real trade history splits into three timelines:
+
+- **Reality You**: what actually happened.
+- **Diamond You**: every sell undone. You held everything.
+- **Oracle You**: every sell moved to the highest price that came after it.
+
+Then see your biggest regret and your best escape, learn what your trades say about your habits, buy back a bag you sold with one Solana swap, and share your multiverse as a card.
+
+**Live:** https://otheryou.vercel.app
+No wallet? Click one of the demo wallets on the home page.
+
+Built for the [Long Tail hackathon](https://superteam.fun/earn/hackathon/long-tail) (Consumer Apps track) by CoinGecko API and Superteam. New project, built from 1 Dec 2026.
+
+## Screenshots
+
+| The three of you | The race |
+| --- | --- |
+| ![Three timelines](docs/screenshots/three-of-you.png) | ![Race chart](docs/screenshots/race.png) |
+| **Rejoin a timeline** | **Share cards** |
+| ![Rejoin](docs/screenshots/rejoin.png) | ![Share card](docs/screenshots/share.png) |
+
+## How CoinGecko API is used
+
+CoinGecko data drives every number in the app. All calls run on the server; the key never reaches the browser.
+
+| Endpoint | What it powers |
+| --- | --- |
+| [Trades by wallet address](https://docs.coingecko.com/reference/wallet-trades) | The wallet's full swap history, in 30-day windows, about a year back. Becomes every buy and sell in the three timelines. |
+| [Token OHLCV](https://docs.coingecko.com/reference/token-ohlcv-token-address) | Daily closes for each traded token. Values each timeline day by day, finds the peak for Oracle You, and checks each sell against the price a week later for the Habit Coach. |
+| [Tokens data by addresses](https://docs.coingecko.com/reference/tokens-data-contract-addresses) | Token names and symbols, so people see $BONK instead of a mint address. |
+| [Trending pools](https://docs.coingecko.com/reference/trending-pools-network) and pool trades | Used by `scripts/find-demo-wallets.ps1` to find real, active wallets for demo mode. |
+
+Long-tail coverage matters here: most wallets trade small onchain tokens that only show up through CoinGecko's onchain data.
+
+## How Solana is used
+
+- **Onchain data:** every timeline is built from the wallet's real Solana swaps.
+- **Wallet connect:** Phantom, Solflare, Backpack and other Wallet Standard wallets via `@solana/wallet-adapter`.
+- **Rejoin the Timeline:** a real SOL-to-token swap through Jupiter's Swap API. The server requests an order, the user signs in their wallet, Jupiter lands the transaction, and the app links it on Solscan. Every swap needs the user's approval, and each is capped at 5 SOL.
+
+## How the numbers work
+
+All three timelines share the same buys. They only differ in what each sell became:
+
+- Reality = tokens still held at today's price + cash in from sells - cash out on buys
+- Diamond = Reality + (value today of every sold token - what each sell paid)
+- Oracle = Reality + (highest close after each sell - what each sell paid)
+
+SOL, USDC and USDT count as cash. A wallet that trades like a bot (a month too large to read in full, or over 3,000 trades) is refused rather than shown with partial, wrong numbers. Engine tests live in `src/lib/engine.test.ts`.
+
+## Run it locally
+
+Requires Node.js 20+ and a CoinGecko API key (Analyst plan or above).
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+git clone https://github.com/Adeolu05/other-you.git
+cd other-you
+npm install
+cp .env.example .env.local   # then add your COINGECKO_API_KEY
+npm run dev                  # http://localhost:3000
+npm test                     # engine tests
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+| Variable | Required | Purpose |
+| --- | --- | --- |
+| `COINGECKO_API_KEY` | Yes | CoinGecko Pro API key |
+| `JUPITER_API_KEY` | No | Higher Jupiter rate limits; works keyless |
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Stack
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Next.js 16, TypeScript, Tailwind CSS, Recharts, Zod, `next/og` for share cards, Solana wallet adapter, Jupiter Swap API, Vitest. Deployed on Vercel.
 
-## Learn More
+## Security
 
-To learn more about Next.js, take a look at the following resources:
+- API keys stay on the server and in `.env.local`, which git ignores.
+- Every API input is validated with Zod: wallet and mint formats, swap amount range, card parameters.
+- Token names from creators are cleaned before display (HTML and hidden direction characters removed).
+- Production errors never expose internal details.
+- `npm audit`: 0 vulnerabilities (two old transitive dependencies are patched through `overrides`).
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Data and disclaimer
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Price and trade data by [CoinGecko](https://www.coingecko.com/en/api). Swaps by [Jupiter](https://jup.ag). Not financial advice.
