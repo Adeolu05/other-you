@@ -4,15 +4,15 @@ import { useState } from "react";
 import { VersionedTransaction } from "@solana/web3.js";
 import { useWallet } from "@solana/wallet-adapter-react";
 import { useWalletModal } from "@solana/wallet-adapter-react-ui";
-import type { SellVerdict } from "@/lib/types";
-import { fmtUsd, shortAddr } from "@/lib/format";
+import type { SellVerdict, TokenMeta } from "@/lib/types";
+import { fmtUsd, tokenLabel } from "@/lib/format";
 
 type Phase = "idle" | "quoting" | "signing" | "sending" | "done" | "error";
 
 const toB64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes));
 const fromB64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 
-export default function Rejoin({ regrets }: { regrets: SellVerdict[] }) {
+export default function Rejoin({ regrets, tokens }: { regrets: SellVerdict[]; tokens?: Record<string, TokenMeta> }) {
   const { publicKey, signTransaction, connected } = useWallet();
   const { setVisible } = useWalletModal();
   const [token, setToken] = useState(regrets[0]?.token ?? "");
@@ -88,7 +88,8 @@ export default function Rejoin({ regrets }: { regrets: SellVerdict[] }) {
             }`}
           >
             <span>
-              <span className="block font-mono text-sm">{shortAddr(r.token)}</span>
+              <span className="block font-semibold">{tokenLabel(r.token, tokens)}</span>
+              {tokens?.[r.token]?.name && <span className="block text-xs text-[#8a877f]">{tokens[r.token].name}</span>}
               <span className="text-sm text-[#8a877f]">
                 Sold {new Date(r.ts).toLocaleDateString()} for {fmtUsd(r.soldForUsd)}
               </span>

@@ -6,4 +6,10 @@ export function fmtUsd(n: number): string {
   return `${sign}$${a.toFixed(2)}`;
 }
 
+/** Token symbol when CoinGecko knows it, else a shortened address. */
+export function tokenLabel(mint: string, tokens?: Record<string, { symbol: string }>): string {
+  const sym = tokens?.[mint]?.symbol;
+  return sym ? `$${sym}` : `${mint.slice(0, 4)}...${mint.slice(-4)}`;
+}
+
 export const shortAddr = (a: string) => `${a.slice(0, 4)}...${a.slice(-4)}`;

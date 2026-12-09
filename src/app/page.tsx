@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import type { Multiverse } from "@/lib/types";
-import { fmtUsd, shortAddr } from "@/lib/format";
+import { fmtUsd, shortAddr, tokenLabel } from "@/lib/format";
 import { personaLine, UNIVERSES } from "@/lib/personas";
 import { encodeSpark } from "@/lib/spark";
 import { CountUp, Hud, Reveal } from "@/components/Reveal";
@@ -94,7 +94,9 @@ export default function Home() {
       <section className="relative mx-auto flex min-h-[92vh] max-w-5xl flex-col justify-center px-5 py-16">
         <div className="flex items-center justify-between">
           <Hud>Other You · Multiverse console</Hud>
-          <Hud>Solana · data by CoinGecko</Hud>
+          <span className="hidden sm:block">
+            <Hud>Solana · data by CoinGecko</Hud>
+          </span>
         </div>
         <h1 className="mt-16 text-5xl font-bold leading-[0.95] tracking-tight sm:text-7xl">
           Somewhere, a version of you
@@ -166,7 +168,7 @@ export default function Home() {
           <section className="pt-8 text-center">
             <Reveal>
               <Hud>
-                Chapter 01 · {shortAddr(data.wallet)} · {data.tradeCount} trade legs · {data.series.length} days
+                Chapter 01 · {shortAddr(data.wallet)} · {data.tradeCount} trades · {data.series.length} days
               </Hud>
               <h2 className="mt-6 font-serif text-6xl tracking-tight sm:text-8xl">{data.verdict}</h2>
             </Reveal>
@@ -226,7 +228,7 @@ export default function Home() {
                         <br />
                         Today it&apos;s worth <span className="text-[#ff8a8d]">{fmtUsd(data.biggestRegret.worthNowUsd)}</span>.
                       </p>
-                      <p className="mt-3 font-mono text-xs text-[#8a877f]">{shortAddr(data.biggestRegret.token)}</p>
+                      <p className="mt-3 font-mono text-xs text-[#8a877f]">{tokenLabel(data.biggestRegret.token, data.tokens)}</p>
                     </div>
                   </Reveal>
                 )}
@@ -239,7 +241,7 @@ export default function Home() {
                         <br />
                         Today it&apos;s worth only <span className="text-[#7bd88f]">{fmtUsd(data.biggestSave.worthNowUsd)}</span>.
                       </p>
-                      <p className="mt-3 font-mono text-xs text-[#8a877f]">{shortAddr(data.biggestSave.token)}</p>
+                      <p className="mt-3 font-mono text-xs text-[#8a877f]">{tokenLabel(data.biggestSave.token, data.tokens)}</p>
                     </div>
                   </Reveal>
                 )}
@@ -257,7 +259,7 @@ export default function Home() {
             </Reveal>
             <div className="mt-8">
               <WalletProviders>
-                <Rejoin regrets={data.topRegrets ?? []} />
+                <Rejoin regrets={data.topRegrets ?? []} tokens={data.tokens} />
               </WalletProviders>
             </div>
           </section>

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { fetchDailyCloses, fetchWalletTrades, toLegs, TooManyTradesError } from "@/lib/coingecko";
+import { fetchDailyCloses, fetchTokenMeta, fetchWalletTrades, toLegs, TooManyTradesError } from "@/lib/coingecko";
 import { buildMultiverse } from "@/lib/engine";
 import type { Multiverse, PriceSeries } from "@/lib/types";
 
@@ -49,6 +49,7 @@ export async function GET(req: Request) {
     );
 
     const data = buildMultiverse(wallet, kept, prices);
+    data.tokens = await fetchTokenMeta(top).catch(() => ({}));
     cache.set(wallet, { at: Date.now(), data });
     return NextResponse.json(data);
   } catch (err) {

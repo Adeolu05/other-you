@@ -37,6 +37,11 @@ export interface HabitInsight {
   detail: string;
 }
 
+export interface TokenMeta {
+  symbol: string;
+  name: string;
+}
+
 export interface Multiverse {
   wallet: string;
   series: DayPoint[];
@@ -48,4 +53,6 @@ export interface Multiverse {
   habits: HabitInsight[];
   verdict: string;
   tradeCount: number;
+  /** Names and symbols from CoinGecko, keyed by mint. Missing for unknown tokens. */
+  tokens?: Record<string, TokenMeta>;
 }

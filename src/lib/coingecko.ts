@@ -1,5 +1,5 @@
 import "server-only";
-import type { Leg, PriceSeries } from "./types";
+import type { Leg, PriceSeries, TokenMeta } from "./types";
 
 // Docs: https://docs.coingecko.com/reference/wallet-trades
 //       https://docs.coingecko.com/reference/token-ohlcv-token-address
@@ -141,6 +141,25 @@ export function toLegs(trades: TradeAttrs[]): Leg[] {
     if (!toCash) legs.push({ tx: t.tx_hash, ts, side: "buy", token: t.to_token_address, amount: toAmt, usd });
   }
   return legs;
+}
+
+interface MultiTokenResponse {
+  data: Array<{ attributes: { address: string; name: string | null; symbol: string | null } }>;
+}
+
+/** Names and symbols for up to 50 mints in one call. */
+export async function fetchTokenMeta(mints: string[]): Promise<Record<string, TokenMeta>> {
+  const out: Record<string, TokenMeta> = {};
+  if (mints.length === 0) return out;
+  const res = await cg<MultiTokenResponse>(`/onchain/networks/${NETWORK}/tokens/multi/${mints.slice(0, 50).join(",")}`);
+  for (const t of res.data ?? []) {
+    const a = t.attributes;
+    // Labels come from token creators: keep them short and plain text.
+    const clean = (s: string | null) => (s ?? "").replace(/[^\p{L}\p{N} ._$-]/gu, "").trim().slice(0, 24);
+    const symbol = clean(a.symbol);
+    if (a.address && symbol) out[a.address] = { symbol, name: clean(a.name) || symbol };
+  }
+  return out;
 }
 
 interface OhlcvResponse {
