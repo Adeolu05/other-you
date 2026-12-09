@@ -162,6 +162,35 @@ export async function fetchTokenMeta(mints: string[]): Promise<Record<string, To
   return out;
 }
 
+interface TrendingResponse {
+  data: Array<{
+    attributes: {
+      name: string;
+      base_token_price_usd: string | null;
+      price_change_percentage?: { h24?: string | null };
+    };
+  }>;
+}
+
+/** Trending Solana pools from CoinGecko, as a short ticker list. */
+export async function fetchTrending(): Promise<Array<{ symbol: string; price: number; change: number }>> {
+  const res = await cg<TrendingResponse>(`/onchain/networks/${NETWORK}/trending_pools`);
+  const seen = new Set<string>();
+  const out: Array<{ symbol: string; price: number; change: number }> = [];
+  for (const p of res.data ?? []) {
+    const a = p.attributes;
+    // Pool names look like "BONK / SOL". Labels come from token creators, so clean them.
+    const symbol = (a.name.split("/")[0] ?? "").replace(/[^\p{L}\p{N}._-]/gu, "").slice(0, 12);
+    const price = Number(a.base_token_price_usd);
+    const change = Number(a.price_change_percentage?.h24 ?? 0);
+    if (!symbol || seen.has(symbol) || !Number.isFinite(price) || price <= 0 || !Number.isFinite(change)) continue;
+    seen.add(symbol);
+    out.push({ symbol, price, change });
+    if (out.length === 14) break;
+  }
+  return out;
+}
+
 interface OhlcvResponse {
   data: { attributes: { ohlcv_list: Array<[number, number, number, number, number, number]> } };
 }

@@ -49,3 +49,58 @@ body::before {
   background: #4cc9f0;
   color: #0d0d0c;
 }
+
+/* Hero: timelines draw in, then sparks travel along them. */
+.timeline-draw {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: timeline-draw 2.4s cubic-bezier(0.65, 0, 0.35, 1) forwards;
+}
+path.timeline-draw[d^="M 0"] {
+  stroke-dasharray: 860;
+  stroke-dashoffset: 860;
+  animation-duration: 0.8s;
+}
+@keyframes timeline-draw {
+  to { stroke-dashoffset: 0; }
+}
+.timeline-fork {
+  opacity: 0;
+  animation: fork-pulse 2.6s ease-in-out 0.6s infinite;
+}
+@keyframes fork-pulse {
+  0%, 100% { opacity: 0.35; r: 4; }
+  50% { opacity: 1; r: 7; }
+}
+
+/* Live ticker */
+.ticker-track {
+  animation: ticker 45s linear infinite;
+}
+.ticker-track:hover {
+  animation-play-state: paused;
+}
+@keyframes ticker {
+  to { transform: translateX(-50%); }
+}
+
+/* Ghost cards float gently */
+.ghost-card {
+  animation: ghost-float 6s ease-in-out infinite;
+}
+@keyframes ghost-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .timeline-draw, path.timeline-draw[d^="M 0"] { animation: none; stroke-dashoffset: 0; }
+  .timeline-fork { animation: none; opacity: 0.7; }
+  .ticker-track, .ghost-card { animation: none; }
+}
+
+/* Keep the text column clean: timelines fade in from the left. */
+.timelines-mask {
+  mask-image: linear-gradient(to right, transparent 0%, transparent 35%, black 60%);
+  -webkit-mask-image: linear-gradient(to right, transparent 0%, transparent 35%, black 60%);
+}
