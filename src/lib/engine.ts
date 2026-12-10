@@ -253,7 +253,8 @@ export function verdictFor(p: DayPoint): string {
   const gap = p.diamond - p.reality;
   const base = Math.max(Math.abs(p.reality), 1);
   if (gap > base * 0.5) return "Certified Paper Hands";
-  if (gap < -base * 0.2) return "Accidental Genius";
+  // Selling beat holding. Whether that made money decides which story it is.
+  if (gap < -base * 0.2) return p.reality >= 0 ? "Accidental Genius" : "Damage Control";
   return "Balanced Trader";
 }
 

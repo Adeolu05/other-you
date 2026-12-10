@@ -6,12 +6,12 @@ Paste a Solana wallet. Your real trade history splits into three timelines:
 
 - **Reality You**: what actually happened.
 - **Diamond You**: every sell undone. You held everything.
-- **Oracle You**: every sell moved to the highest price that came after it.
+- **Oracle You**: every sell moved to the highest price that came after it. This is a hindsight what-if (nobody knows the top in the moment): it measures what your sells left on the table, not a strategy.
 
 Then see your biggest regret and your best escape, learn what your trades say about your habits, buy back a bag you sold with one Solana swap, and share your multiverse as a card.
 
 **Live:** https://otheryou.vercel.app
-No wallet? Click one of the demo wallets on the home page.
+No wallet? Click one of the three demo wallets on the home page: The Paper Hands, The Lucky Escape and The Big Swing.
 
 Built for the [Long Tail hackathon](https://superteam.fun/earn/hackathon/long-tail) (Consumer Apps track) by CoinGecko API and Superteam. New project, built from 1 Dec 2026.
 
@@ -50,6 +50,17 @@ All three timelines share the same buys. They only differ in what each sell beca
 - Diamond = Reality + (value today of every sold token - what each sell paid)
 - Oracle = Reality + (highest close after each sell - what each sell paid)
 
+Each timeline is net profit or loss from swaps, so a losing wallet shows a negative number.
+
+The verdict compares Diamond with Reality:
+
+| Verdict | When |
+| --- | --- |
+| Certified Paper Hands | Holding everything would have beaten your real result by a lot |
+| Accidental Genius | Your sells beat holding, and you are in profit |
+| Damage Control | Your sells beat holding, but you are still at a loss |
+| Balanced Trader | Selling and holding come out close |
+
 SOL, USDC and USDT count as cash. A wallet that trades like a bot (a month too large to read in full, or over 3,000 trades) is refused rather than shown with partial, wrong numbers. Engine tests live in `src/lib/engine.test.ts`.
 
 ## Run it locally
@@ -62,13 +73,21 @@ cd other-you
 npm install
 cp .env.example .env.local   # then add your COINGECKO_API_KEY
 npm run dev                  # http://localhost:3000
-npm test                     # engine tests
+npm test                     # engine tests (16)
 ```
 
 | Variable | Required | Purpose |
 | --- | --- | --- |
 | `COINGECKO_API_KEY` | Yes | CoinGecko Pro API key |
 | `JUPITER_API_KEY` | No | Higher Jupiter rate limits; works keyless |
+
+## Demo mode and saved results
+
+The three demo wallets always try live CoinGecko data first. If live data takes more than 12 seconds, or the API key is unavailable, the app serves a saved copy of that wallet's result from `src/data/demo/` and labels it "Saved demo result" with the date it was saved. Any other wallet always uses live data. Refresh the saved copies with:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\snapshot-demos.ps1
+```
 
 ## Stack
 
@@ -85,3 +104,7 @@ Next.js 16, TypeScript, Tailwind CSS, Recharts, Zod, `next/og` for share cards, 
 ## Data and disclaimer
 
 Price and trade data by [CoinGecko](https://www.coingecko.com/en/api). Swaps by [Jupiter](https://jup.ag). Not financial advice.
+
+## License
+
+[MIT](LICENSE) © 2026 David Peluola

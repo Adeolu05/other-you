@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildMultiverse, peakBetween, priceAt, sellVerdicts } from "./engine";
+import { buildMultiverse, peakBetween, priceAt, sellVerdicts, verdictFor } from "./engine";
 import type { Leg, PriceSeries } from "./types";
 
 const DAY = 86_400_000;
@@ -90,5 +90,21 @@ describe("tokens received by transfer, then sold", () => {
     const net = sellVerdicts([{ tx: "z", ts: T0, side: "sell", token: "Z", amount: 50, usd: 10 }], { Z }, now)
       .reduce((s, v) => s + v.deltaUsd, 0);
     expect(m.now.diamond - m.now.reality).toBeCloseTo(net);
+  });
+});
+
+describe("verdictFor", () => {
+  const pt = (reality: number, diamond: number) => ({ ts: 0, reality, diamond, oracle: 0 });
+  it("calls a big Diamond lead paper hands", () => {
+    expect(verdictFor(pt(100, 400))).toBe("Certified Paper Hands");
+  });
+  it("calls a profitable escape accidental genius", () => {
+    expect(verdictFor(pt(1000, 200))).toBe("Accidental Genius");
+  });
+  it("calls a losing wallet saved by selling damage control", () => {
+    expect(verdictFor(pt(-5700, -41800))).toBe("Damage Control");
+  });
+  it("calls a small gap balanced", () => {
+    expect(verdictFor(pt(1000, 1050))).toBe("Balanced Trader");
   });
 });

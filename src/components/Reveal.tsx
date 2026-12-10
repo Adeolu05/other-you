@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 /** True once the element has scrolled into view. */
-export function useInView<T extends Element>(threshold = 0.25) {
+export function useInView<T extends Element>(threshold = 0.25, rootMargin = "0px") {
   const ref = useRef<T>(null);
   const [seen, setSeen] = useState(false);
   useEffect(() => {
@@ -16,11 +16,11 @@ export function useInView<T extends Element>(threshold = 0.25) {
           io.disconnect();
         }
       },
-      { threshold },
+      { threshold, rootMargin },
     );
     io.observe(el);
     return () => io.disconnect();
-  }, [seen, threshold]);
+  }, [seen, threshold, rootMargin]);
   return { ref, seen };
 }
 
@@ -39,7 +39,8 @@ export function Reveal({ children, delay = 0, className = "" }: { children: Reac
 
 /** Animates a number from 0 to `value` once visible. */
 export function CountUp({ value, format, ms = 1400 }: { value: number; format: (n: number) => string; ms?: number }) {
-  const { ref, seen } = useInView<HTMLSpanElement>();
+  // Start counting just before the number scrolls in, so it never sits at $0.00 on screen.
+  const { ref, seen } = useInView<HTMLSpanElement>(0, "0px 0px 20% 0px");
   const [n, setN] = useState(0);
   useEffect(() => {
     if (!seen) return;

@@ -256,7 +256,7 @@ export default function Home() {
                       <CountUp value={data.now[u.key]} format={fmtUsd} />
                     </p>
                     <p className="mt-1 text-xs text-[#8a877f]">
-                      net profit today
+                      {data.now[u.key] < 0 ? "net loss today" : "net profit today"}
                     </p>
                     <p className="mt-6 border-t border-[#f2efe8]/10 pt-4 font-serif text-lg italic leading-snug text-[#d6d2c8]">
                       &ldquo;{personaLine(u.key, data)}&rdquo;
@@ -265,6 +265,11 @@ export default function Home() {
                 </Reveal>
               ))}
             </div>
+            <p className="mt-6 text-center text-sm text-[#8a877f]">
+              Oracle You is a what-if: it uses prices that came after each sell,
+              which nobody can know in the moment. It shows what your sells left
+              on the table, not a strategy.
+            </p>
           </section>
 
           {/* Chapter 3: the race */}
