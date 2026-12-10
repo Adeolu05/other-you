@@ -11,6 +11,9 @@ Paste a Solana wallet. Your real trade history splits into three timelines:
 Then see your biggest regret and your best escape, learn what your trades say about your habits, buy back a bag you sold with one Solana swap, and share your multiverse as a card.
 
 **Live:** https://otheryou.vercel.app
+
+**Demo video:** https://x.com/AlphVibes/status/2131006022445944840
+
 No wallet? Click one of the three demo wallets on the home page: The Paper Hands, The Lucky Escape and The Big Swing.
 
 Built for the [Long Tail hackathon](https://superteam.fun/earn/hackathon/long-tail) (Consumer Apps track) by CoinGecko API and Superteam. New project, built from 1 Dec 2026.
