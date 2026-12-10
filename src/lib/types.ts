@@ -55,4 +55,6 @@ export interface Multiverse {
   tradeCount: number;
   /** Names and symbols from CoinGecko, keyed by mint. Missing for unknown tokens. */
   tokens?: Record<string, TokenMeta>;
+  /** Set when this result is a saved demo snapshot, not a live fetch (ISO time it was saved). */
+  snapshotAt?: string;
 }

@@ -214,6 +214,17 @@ export default function Home() {
                 Chapter 01 · {shortAddr(data.wallet)} · {data.tradeCount} trades
                 · {data.series.length} days
               </Hud>
+              {data.snapshotAt && (
+                <p className="mt-3 font-mono text-[11px] uppercase tracking-[0.2em] text-[#8a867d]">
+                  Saved demo result from{" "}
+                  {new Date(data.snapshotAt).toLocaleDateString("en-GB", {
+                    day: "numeric",
+                    month: "short",
+                    year: "numeric",
+                    timeZone: "UTC",
+                  })}
+                </p>
+              )}
               <h2 className="mt-6 font-serif text-6xl tracking-tight sm:text-8xl">
                 {data.verdict}
               </h2>
@@ -430,6 +441,44 @@ export default function Home() {
         </div>
       )}
 
+      <section
+        id="how-it-works"
+        className="relative mx-auto max-w-5xl px-5 pb-24"
+        aria-labelledby="how-title"
+      >
+        <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-[#8a867d]">
+          How it works
+        </p>
+        <h2 id="how-title" className="mt-3 font-serif text-4xl tracking-tight sm:text-5xl">
+          Real trades, three timelines.
+        </h2>
+        <ol className="mt-10 grid gap-4 sm:grid-cols-3">
+          {[
+            {
+              n: "01",
+              t: "Read your trades",
+              d: "Your last year of Solana swaps comes from the CoinGecko onchain wallet trades API. No wallet connection, nothing to sign.",
+            },
+            {
+              n: "02",
+              t: "Price every day",
+              d: "Daily prices for your top tokens come from CoinGecko OHLCV. Names and symbols come from the multi-token endpoint.",
+            },
+            {
+              n: "03",
+              t: "Split the timeline",
+              d: "Reality is what you hold now. Diamond undoes every sell. Oracle sells each one at its later peak. Rejoin a timeline with a real Jupiter swap.",
+            },
+          ].map((s) => (
+            <li key={s.n} className="rounded-2xl border border-white/10 bg-[#151513] p-6">
+              <span className="font-mono text-xs text-[#f9c74f]">{s.n}</span>
+              <h3 className="mt-3 text-lg font-medium text-[#f3eee3]">{s.t}</h3>
+              <p className="mt-2 text-sm leading-relaxed text-[#b3afa5]">{s.d}</p>
+            </li>
+          ))}
+        </ol>
+      </section>
+
       <footer className="relative pb-10 text-center font-mono text-[11px] uppercase tracking-[0.2em] text-[#6f6c65]">
         Price and trade data by{" "}
         <a
@@ -439,6 +488,15 @@ export default function Home() {
           className="text-[#b3afa5] underline"
         >
           CoinGecko
+        </a>{" "}
+        ·{" "}
+        <a
+          href="https://github.com/Adeolu05/other-you"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-[#b3afa5] underline"
+        >
+          Source on GitHub
         </a>{" "}
         · Not financial advice
       </footer>
